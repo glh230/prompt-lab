@@ -1,0 +1,295 @@
+openapi: 3.0.3
+info:
+  title: PromptLab API
+  description: Visual AI Prompt Engineering & A/B Testing Platform
+  version: 1.0.0
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:3000/api
+    description: Local development
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:    { type: string, format: uuid }
+        email: { type: string, format: email }
+        name:  { type: string }
+        role:  { type: string, enum: [admin, member] }
+        created_at: { type: string, format: date-time }
+
+    Prompt:
+      type: object
+      properties:
+        id:          { type: string, format: uuid }
+        name:        { type: string }
+        description: { type: string }
+        content:     { type: string }
+        variables:   { type: array, items: { type: string } }
+        tags:        { type: array, items: { type: string } }
+        version:     { type: integer }
+        parent_id:   { type: string, format: uuid, nullable: true }
+        owner_id:    { type: string, format: uuid }
+        owner_name:  { type: string }
+        created_at:  { type: string, format: date-time }
+        updated_at:  { type: string, format: date-time }
+
+    Experiment:
+      type: object
+      properties:
+        id:            { type: string, format: uuid }
+        name:          { type: string }
+        description:   { type: string }
+        prompt_a_id:   { type: string, format: uuid }
+        prompt_b_id:   { type: string, format: uuid }
+        prompt_a_name: { type: string }
+        prompt_b_name: { type: string }
+        model:         { type: string }
+        status:        { type: string, enum: [draft, running] }
+        input_vars:    { type: object }
+        results:       { type: object }
+        owner_id:      { type: string, format: uuid }
+        owner_name:    { type: string }
+
+    Run:
+      type: object
+      properties:
+        id:            { type: string, format: uuid }
+        experiment_id: { type: string, format: uuid }
+        variant:       { type: string, enum: [A, B] }
+        input:         { type: string }
+        output:        { type: string }
+        latency_ms:    { type: integer }
+        token_count:   { type: integer }
+        score:         { type: number, nullable: true }
+        created_at:    { type: string, format: date-time }
+
+security:
+  - BearerAuth: []
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:  { type: string }
+                  version: { type: string }
+                  ts:      { type: string }
+
+  /auth/register:
+    post:
+      summary: Register a new user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, name]
+              properties:
+                email:    { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                name:     { type: string }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { type: object, properties: { token: { type: string }, user: { $ref: '#/components/schemas/User' } } } } } }
+        '400': { description: Validation error }
+        '409': { description: Email already registered }
+
+  /auth/login:
+    post:
+      summary: Log in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:    { type: string }
+                password: { type: string }
+      responses:
+        '200': { description: OK }
+        '401': { description: Invalid credentials }
+
+  /auth/me:
+    get:
+      summary: Get current user profile
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+
+  /prompts:
+    get:
+      summary: List prompts
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: tag
+          in: query
+          schema: { type: string }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Prompt' } } } } }
+    post:
+      summary: Create prompt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, content]
+              properties:
+                name:        { type: string }
+                description: { type: string }
+                content:     { type: string }
+                variables:   { type: array, items: { type: string } }
+                tags:        { type: array, items: { type: string } }
+      responses:
+        '201': { description: Created }
+
+  /prompts/{id}:
+    get:
+      summary: Get prompt by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: OK }
+        '404': { description: Not found }
+    patch:
+      summary: Update prompt
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: OK }
+    delete:
+      summary: Delete prompt
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Deleted }
+
+  /prompts/{id}/fork:
+    post:
+      summary: Fork prompt (create new version)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '201': { description: Created }
+
+  /experiments:
+    get:
+      summary: List experiments
+      responses:
+        '200': { description: OK }
+    post:
+      summary: Create experiment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, prompt_a_id, prompt_b_id]
+              properties:
+                name:         { type: string }
+                description:  { type: string }
+                prompt_a_id:  { type: string, format: uuid }
+                prompt_b_id:  { type: string, format: uuid }
+                model:        { type: string }
+                input_vars:   { type: object }
+      responses:
+        '201': { description: Created }
+
+  /experiments/{id}:
+    get:
+      summary: Get experiment with runs
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: OK }
+    delete:
+      summary: Delete experiment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Deleted }
+
+  /experiments/{id}/run:
+    post:
+      summary: Run A/B experiment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                input_vars: { type: object }
+      responses:
+        '200': { description: Run results with aggregated stats }
+
+  /experiments/{id}/runs/{runId}/score:
+    post:
+      summary: Score a run (human eval)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: runId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [score]
+              properties:
+                score: { type: number, minimum: 0, maximum: 10 }
+      responses:
+        '200': { description: OK }

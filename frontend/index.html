@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PromptLab — AI Prompt Engineering Platform</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧪</text></svg>" />
+</head>
+<body>
+  <div id="app">
+    <!-- Auth Screen -->
+    <div id="auth-screen" class="screen">
+      <div class="auth-card">
+        <div class="logo">🧪 PromptLab</div>
+        <p class="tagline">Visual AI Prompt Engineering &amp; A/B Testing</p>
+
+        <div class="tabs">
+          <button class="tab active" data-tab="login">Sign In</button>
+          <button class="tab" data-tab="register">Register</button>
+        </div>
+
+        <form id="login-form" class="auth-form">
+          <input type="email" id="login-email" placeholder="Email" required />
+          <input type="password" id="login-password" placeholder="Password" required />
+          <button type="submit" class="btn btn-primary">Sign In</button>
+        </form>
+
+        <form id="register-form" class="auth-form hidden">
+          <input type="text" id="reg-name" placeholder="Your Name" required />
+          <input type="email" id="reg-email" placeholder="Email" required />
+          <input type="password" id="reg-password" placeholder="Password (min 8 chars)" required minlength="8" />
+          <button type="submit" class="btn btn-primary">Create Account</button>
+        </form>
+
+        <p id="auth-error" class="error-msg hidden"></p>
+      </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="main-screen" class="screen hidden">
+      <nav class="navbar">
+        <div class="nav-brand">🧪 PromptLab</div>
+        <div class="nav-links">
+          <button class="nav-btn active" data-page="prompts">Prompts</button>
+          <button class="nav-btn" data-page="experiments">Experiments</button>
+        </div>
+        <div class="nav-user">
+          <span id="user-name"></span>
+          <button id="logout-btn" class="btn btn-sm">Logout</button>
+        </div>
+      </nav>
+
+      <!-- Prompts Page -->
+      <div id="page-prompts" class="page">
+        <div class="page-header">
+          <h1>Prompts</h1>
+          <div class="header-actions">
+            <input type="search" id="prompt-search" placeholder="Search prompts..." class="search-input" />
+            <button id="new-prompt-btn" class="btn btn-primary">+ New Prompt</button>
+          </div>
+        </div>
+
+        <div id="prompt-list" class="card-grid"></div>
+
+        <!-- Prompt Editor Modal -->
+        <div id="prompt-modal" class="modal hidden">
+          <div class="modal-overlay"></div>
+          <div class="modal-content">
+            <div class="modal-header">
+              <h2 id="prompt-modal-title">New Prompt</h2>
+              <button class="modal-close">✕</button>
+            </div>
+            <form id="prompt-form">
+              <input type="hidden" id="prompt-id" />
+              <div class="form-group">
+                <label>Name</label>
+                <input type="text" id="prompt-name" placeholder="e.g. Email Writer" required />
+              </div>
+              <div class="form-group">
+                <label>Description</label>
+                <input type="text" id="prompt-desc" placeholder="What does this prompt do?" />
+              </div>
+              <div class="form-group">
+                <label>Tags (comma-separated)</label>
+                <input type="text" id="prompt-tags" placeholder="email, formal, english" />
+              </div>
+              <div class="form-group">
+                <label>
+                  Prompt Content
+                  <span class="hint">Use {{variable_name}} for dynamic variables</span>
+                </label>
+                <textarea id="prompt-content" rows="8" placeholder="Write a {{tone}} email to {{recipient}} about {{topic}}." required></textarea>
+                <div id="detected-vars" class="var-chips"></div>
+              </div>
+              <div class="modal-actions">
+                <button type="button" class="btn btn-secondary modal-cancel">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Prompt</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Experiments Page -->
+      <div id="page-experiments" class="page hidden">
+        <div class="page-header">
+          <h1>A/B Experiments</h1>
+          <button id="new-exp-btn" class="btn btn-primary">+ New Experiment</button>
+        </div>
+
+        <div id="experiment-list" class="card-grid"></div>
+
+        <!-- Experiment Viewer -->
+        <div id="exp-detail" class="exp-detail hidden">
+          <button id="back-to-experiments" class="btn btn-secondary back-btn">← Back</button>
+          <div class="exp-detail-content">
+            <h2 id="exp-detail-name"></h2>
+            <div class="exp-meta">
+              <span id="exp-detail-model" class="badge"></span>
+              <span id="exp-detail-status" class="badge badge-status"></span>
+            </div>
+
+            <div class="ab-grid">
+              <div class="variant-card" id="variant-a">
+                <div class="variant-label">Variant A</div>
+                <div class="variant-prompt-name" id="variant-a-name"></div>
+                <pre class="variant-prompt-content" id="variant-a-content"></pre>
+                <div class="variant-stats" id="variant-a-stats"></div>
+              </div>
+              <div class="variant-card" id="variant-b">
+                <div class="variant-label">Variant B</div>
+                <div class="variant-prompt-name" id="variant-b-name"></div>
+                <pre class="variant-prompt-content" id="variant-b-content"></pre>
+                <div class="variant-stats" id="variant-b-stats"></div>
+              </div>
+            </div>
+
+            <div class="input-vars-section">
+              <h3>Input Variables</h3>
+              <div id="input-vars-form" class="vars-grid"></div>
+            </div>
+
+            <div class="run-controls">
+              <button id="run-exp-btn" class="btn btn-success btn-lg">▶ Run Experiment</button>
+              <span id="run-status" class="run-status"></span>
+            </div>
+
+            <div id="run-result" class="run-result hidden">
+              <h3>Latest Run Results</h3>
+              <div class="result-grid">
+                <div class="result-card" id="result-a">
+                  <h4>Variant A</h4>
+                  <div class="result-output" id="result-a-output"></div>
+                  <div class="result-meta" id="result-a-meta"></div>
+                </div>
+                <div class="result-card" id="result-b">
+                  <h4>Variant B</h4>
+                  <div class="result-output" id="result-b-output"></div>
+                  <div class="result-meta" id="result-b-meta"></div>
+                </div>
+              </div>
+            </div>
+
+            <div id="runs-history" class="runs-history">
+              <h3>Run History</h3>
+              <table id="runs-table" class="table">
+                <thead>
+                  <tr>
+                    <th>Variant</th><th>Latency</th><th>Tokens</th><th>Score</th><th>Time</th>
+                  </tr>
+                </thead>
+                <tbody id="runs-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- New Experiment Modal -->
+        <div id="exp-modal" class="modal hidden">
+          <div class="modal-overlay"></div>
+          <div class="modal-content">
+            <div class="modal-header">
+              <h2>New A/B Experiment</h2>
+              <button class="modal-close">✕</button>
+            </div>
+            <form id="exp-form">
+              <div class="form-group">
+                <label>Experiment Name</label>
+                <input type="text" id="exp-name" placeholder="e.g. Email Tone Test" required />
+              </div>
+              <div class="form-group">
+                <label>Description</label>
+                <input type="text" id="exp-desc" placeholder="What are you testing?" />
+              </div>
+              <div class="form-group">
+                <label>Model</label>
+                <select id="exp-model">
+                  <option value="gpt-4">GPT-4</option>
+                  <option value="gpt-3.5-turbo">GPT-3.5 Turbo</option>
+                  <option value="claude-3-opus">Claude 3 Opus</option>
+                  <option value="claude-3-sonnet">Claude 3 Sonnet</option>
+                  <option value="gemini-pro">Gemini Pro</option>
+                  <option value="llama-3-70b">Llama 3 70B</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Prompt A</label>
+                <select id="exp-prompt-a" required></select>
+              </div>
+              <div class="form-group">
+                <label>Prompt B</label>
+                <select id="exp-prompt-b" required></select>
+              </div>
+              <div class="modal-actions">
+                <button type="button" class="btn btn-secondary modal-cancel">Cancel</button>
+                <button type="submit" class="btn btn-primary">Create Experiment</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
